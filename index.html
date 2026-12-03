@@ -3,111 +3,155 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>Deewar AR</title>
+<title>Showroom</title>
 <meta name="description" content="Scan a wall and style it in AR with wallpapers, furniture and decor.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: camera-first. Thin HUD on top, one bottom stack (object bar + style sheet). Ink glass panels over the live camera. */
+/* Same skeleton as Cabin Fit (Poppins, 12px radius, one 60px action at the bottom,
+   green only for done) with the accent dropped to ink — a coloured UI would fight
+   the wallpapers and fabrics you are here to judge.
+   Surfaces over the camera get their own fixed dark variant for legibility. */
 :root{
-  --ink:#111318;
-  --panel:rgba(17,19,24,.84);
-  --line:rgba(243,239,232,.14);
-  --text:#f3efe8;
-  --muted:#a7a39b;
-  --brass:#e0b44c;
-  --brass-ink:#1b1608;
-  --f-display:'Bricolage Grotesque','DM Sans',system-ui,sans-serif;
-  --f-body:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --bg:#F7F6F4; --card:#FFFFFF; --sunk:#F1EFEC; --line:#E7E4DF;
+  --text:#1F1F1F; --muted:#7A7A7A;
+  --primary:#1A1A1A; --primary-ink:#FFFFFF;
+  --green:#1A8F4E; --red:#C9372C;
+  --glass:rgba(22,22,22,.84); --glass-line:rgba(255,255,255,.16);
+  --glass-fg:#FFFFFF; --glass-muted:#B9B9B9;
+  --f:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#141414; --card:#1E1E1E; --sunk:#1A1A1A; --line:#2E2E2E;
+  --text:#F2F2F2; --muted:#9A9A9A;
+  --primary:#F2F2F2; --primary-ink:#141414;
+  --green:#36B872; --red:#F0695C;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#141414; --card:#1E1E1E; --sunk:#1A1A1A; --line:#2E2E2E;
+  --text:#F2F2F2; --muted:#9A9A9A;
+  --primary:#F2F2F2; --primary-ink:#141414;
+  --green:#36B872; --red:#F0695C;
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--ink);color:var(--text);font-family:var(--f-body);-webkit-tap-highlight-color:transparent;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--f);
+  -webkit-tap-highlight-color:transparent;overflow:hidden;overscroll-behavior:none;font-size:16px;line-height:1.625}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
-button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #ui{position:fixed;inset:0;pointer-events:none;z-index:2;background:transparent}
 .xr-block,#intro{pointer-events:auto}
-.glass{background:var(--panel);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.glass{background:var(--glass);border:1px solid var(--glass-line);color:var(--glass-fg);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 
 /* ---------- Intro ---------- */
-#intro{position:absolute;inset:0;background:var(--ink);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
-.book{position:absolute;top:0;left:0;right:0;height:60%;display:flex;gap:10px;justify-content:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.book::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(17,19,24,0) 35%,var(--ink) 98%)}
-.strip{flex:1;max-width:86px;height:var(--h);border-radius:0 0 12px 12px;background-size:180px;background-position:center top;box-shadow:0 18px 30px rgba(0,0,0,.35);animation:hang .9s cubic-bezier(.2,.9,.25,1.15) both;animation-delay:var(--d)}
-@keyframes hang{from{transform:translateY(-18%)}to{transform:none}}
-.intro-card{position:relative;width:100%;max-width:560px;margin:0 auto;padding-top:20px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
-.eyebrow{margin:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);font-weight:600}
-h1{font-family:var(--f-display);font-weight:700;font-size:clamp(52px,15vw,88px);line-height:.92;letter-spacing:-.02em;margin:8px 0 14px;text-wrap:balance}
-.lede{margin:0;color:#d8d3ca;font-size:16px;line-height:1.5;max-width:36ch}
-.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
-.btn{flex:1 1 150px;min-height:54px;border-radius:14px;border:1px solid var(--line);background:transparent;font-weight:600;font-size:16px}
-.btn.primary{background:var(--brass);color:var(--brass-ink);border-color:transparent}
-.btn:disabled{opacity:.35;cursor:not-allowed}
-.note{font-size:13px;color:var(--muted);margin:14px 0 0;line-height:1.5;max-width:46ch}
+#intro{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.book{position:absolute;top:0;left:0;right:0;height:58%;display:flex;gap:10px;justify-content:center;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.book::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(247,246,244,0) 30%,var(--bg) 97%)}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .book::after{background:linear-gradient(to bottom,rgba(20,20,20,0) 30%,var(--bg) 97%)} }
+:root[data-theme="dark"] .book::after{background:linear-gradient(to bottom,rgba(20,20,20,0) 30%,var(--bg) 97%)}
+.strip{flex:1;max-width:84px;height:var(--h);border-radius:0 0 10px 10px;background-size:170px;background-position:center top;
+  box-shadow:0 14px 28px rgba(0,0,0,.14);animation:hang .9s cubic-bezier(.2,.9,.25,1.15) both;animation-delay:var(--d)}
+@keyframes hang{from{transform:translateY(-16%)}to{transform:none}}
+.intro-card{position:relative;width:100%;max-width:540px;margin:0 auto;padding-top:20px;
+  padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.eyebrow{margin:0;font-size:13px;line-height:20px;font-weight:600;color:var(--muted)}
+h1{margin:6px 0 12px;font-size:clamp(34px,10vw,46px);line-height:1.1;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+.lede{margin:0;font-size:16px;line-height:26px;color:var(--muted);max-width:40ch}
+.actions{display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.btn{min-height:52px;padding:0 20px;border-radius:var(--r);border:1px solid var(--line);background:var(--card);
+  color:var(--text);font-weight:600;font-size:15px;line-height:1.2}
+.btn.primary{background:var(--primary);color:var(--primary-ink);border-color:transparent;min-height:60px;font-size:16px}
+.btn:disabled{color:var(--muted);cursor:not-allowed}
+.btn.primary:disabled{background:var(--sunk);border:1px solid var(--line);color:var(--muted)}
+.note{margin:14px 0 0;font-size:13px;line-height:20px;color:var(--muted);max-width:44ch}
 
-/* ---------- HUD ---------- */
-.hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-top:calc(12px + env(safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.brandbox{display:flex;flex-direction:column;gap:1px;padding:8px 14px;border-radius:14px;min-width:0}
-.brandbox b{font-family:var(--f-display);font-size:16px;letter-spacing:-.01em}
-#total{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* ---------- HUD over the camera ---------- */
+.hud{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  padding-top:calc(12px + env(safe-area-inset-top,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brandbox{display:flex;flex-direction:column;padding:8px 14px;border-radius:var(--r);min-width:0}
+.brandbox b{font-size:15px;line-height:20px;font-weight:600}
+#total{font-size:13px;line-height:18px;color:var(--glass-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .hud-right{display:flex;gap:8px}
-.chip{height:40px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:600}
-.hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top,0px));padding:8px 14px;border-radius:999px;font-size:13px;color:#e6e1d8;white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis}
+.chip{height:40px;padding:0 16px;border-radius:999px;font-size:14px;font-weight:600;border:1px solid var(--glass-line)}
+.hint{position:absolute;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top,0px));
+  padding:7px 14px;border-radius:999px;font-size:13px;line-height:18px;font-weight:500;
+  max-width:calc(100% - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* ---------- Scan ---------- */
-.guide{position:absolute;left:0;right:0;top:26%;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));text-shadow:0 1px 8px rgba(0,0,0,.6)}
+.guide{position:absolute;left:0;right:0;top:25%;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  text-shadow:0 1px 10px rgba(0,0,0,.6);color:#fff}
 .guide p{margin:0}
-#guideText{font-family:var(--f-display);font-size:22px;font-weight:600;text-wrap:balance}
-.guide .sub{font-size:14px;color:#e2ddd4}
-.sweep{width:120px;height:64px;position:relative;margin-bottom:8px}
-.sweep span{position:absolute;left:44px;top:4px;width:32px;height:56px;border:2px solid var(--text);border-radius:8px;animation:sweep 2.2s ease-in-out infinite alternate}
-.sweep span::after{content:"";position:absolute;left:50%;bottom:4px;width:8px;height:2px;margin-left:-4px;background:var(--text);border-radius:2px}
-@keyframes sweep{from{transform:translateX(-36px) rotate(-8deg)}to{transform:translateX(36px) rotate(8deg)}}
+#guideText{font-size:22px;line-height:34px;font-weight:600;text-wrap:balance}
+.guide .sub{font-size:13px;line-height:20px;color:#EDEDED}
+.sweep{width:110px;height:58px;position:relative;margin-bottom:6px}
+.sweep span{position:absolute;left:40px;top:3px;width:30px;height:52px;border:2px solid #fff;border-radius:7px;
+  animation:sweep 2.2s ease-in-out infinite alternate}
+.sweep span::after{content:"";position:absolute;left:50%;bottom:4px;width:8px;height:2px;margin-left:-4px;background:#fff;border-radius:2px}
+@keyframes sweep{from{transform:translateX(-34px) rotate(-8deg)}to{transform:translateX(34px) rotate(8deg)}}
 .guide.found .sweep{visibility:hidden}
-.scanbar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:14px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.lock{min-width:220px;min-height:56px;border-radius:999px;border:0;background:var(--brass);color:var(--brass-ink);font-weight:700;font-size:17px;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:transform .15s,opacity .2s}
-.lock:disabled{background:rgba(243,239,232,.2);color:rgba(243,239,232,.75);box-shadow:none}
-.lock:active:not(:disabled){transform:scale(.97)}
-.link{border:0;background:rgba(17,19,24,.55);padding:8px 14px;border-radius:999px;font-size:13.5px;color:#e6e1d8;text-decoration:underline;text-underline-offset:3px}
+.scanbar{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:12px;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.lock{width:100%;max-width:420px;min-height:60px;border:0;border-radius:var(--r);background:#fff;color:#141414;
+  font-weight:600;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:transform .15s}
+.lock:disabled{background:rgba(255,255,255,.2);color:rgba(255,255,255,.8);box-shadow:none}
+.lock:active:not(:disabled){transform:scale(.98)}
+.link{border:0;background:rgba(0,0,0,.42);padding:7px 14px;border-radius:999px;font-size:13px;font-weight:500;color:#fff}
 
 /* ---------- Bottom stack ---------- */
 .bottom{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:10px;pointer-events:none}
 .bottom>*{pointer-events:auto}
-.roombtn{align-self:center;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--brass);color:var(--brass-ink);font-weight:700;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
-.roombtn:disabled{opacity:.7}
-.objbar{align-self:center;display:flex;flex-direction:column;gap:6px;padding:10px 10px 8px;border-radius:20px;max-width:calc(100% - 32px)}
-.objbar .meta{display:flex;justify-content:space-between;gap:12px;padding:0 6px;font-size:13px;min-width:0}
+.objbar{align-self:center;display:flex;flex-direction:column;gap:6px;padding:10px 10px 8px;border-radius:16px;max-width:calc(100% - 32px)}
+.objbar .meta{display:flex;justify-content:space-between;gap:12px;padding:0 6px;font-size:13px;line-height:19px;min-width:0}
 .objbar .meta .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.objbar .meta .pr{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.objbar .meta .pr{color:var(--glass-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .acts{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;justify-content:center}
-.act{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;padding:8px 6px;border:0;background:transparent;border-radius:12px;font-size:11.5px;font-weight:500}
+.act{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:56px;padding:8px 6px;
+  border:0;background:transparent;border-radius:10px;font-size:12px;font-weight:500;color:var(--glass-fg)}
 .act svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.act:active{background:rgba(243,239,232,.1)}
-.act.primary{flex-direction:row;gap:8px;background:var(--brass);color:var(--brass-ink);font-size:15px;font-weight:700;padding:0 22px;min-height:48px;margin-left:6px}
-.sheet{border-radius:22px 22px 0 0;border-bottom:0;border-left:0;border-right:0;padding-top:12px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
-.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
-.tab{flex:0 0 auto;border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px}
-.tab[aria-selected="true"]{background:rgba(243,239,232,.11);color:var(--text)}
-.tray{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-top:12px;padding-bottom:2px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));scroll-snap-type:x proximity;scroll-padding-inline:16px}
+.act:active{background:rgba(255,255,255,.12)}
+.act.primary{flex-direction:row;gap:8px;background:#fff;color:#141414;font-size:15px;font-weight:600;
+  padding:0 22px;min-height:48px;margin-left:6px}
+.sheet{border-radius:18px 18px 0 0;border-bottom:0;border-left:0;border-right:0;padding-top:12px;
+  padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;
+  padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+.tab{flex:0 0 auto;border:0;background:transparent;color:var(--glass-muted);padding:8px 14px;border-radius:999px;
+  font-weight:600;font-size:14px}
+.tab[aria-selected="true"]{background:#fff;color:#141414}
+.tray{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-top:12px;padding-bottom:2px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  scroll-snap-type:x proximity;scroll-padding-inline:16px}
 .tray::-webkit-scrollbar,.tabs::-webkit-scrollbar,.acts::-webkit-scrollbar{display:none}
-.card{flex:0 0 auto;width:84px;border:0;background:transparent;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px;scroll-snap-align:start}
-.thumb{width:100%;height:72px;border-radius:14px;background-color:rgba(243,239,232,.06);border:1.5px solid transparent;display:grid;place-items:center;background-size:cover;background-position:center;overflow:hidden}
-.thumb svg{width:36px;height:36px;fill:none;stroke:var(--text);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
-.card.on .thumb{border-color:var(--brass)}
+.card{flex:0 0 auto;width:84px;border:0;background:transparent;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px;
+  scroll-snap-align:start;color:var(--glass-fg)}
+.thumb{width:100%;height:72px;border-radius:10px;background-color:rgba(255,255,255,.08);border:2px solid transparent;
+  display:grid;place-items:center;background-size:cover;background-position:center;overflow:hidden}
+.thumb svg{width:34px;height:34px;fill:none;stroke:#fff;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.card.on .thumb{border-color:#fff}
 .card:active .thumb{transform:scale(.97)}
-.card .nm{font-size:12.5px;line-height:1.25;font-weight:600}
-.card .pr{font-size:11.5px;line-height:1.3;color:var(--muted);font-variant-numeric:tabular-nums}
-.card.style{width:158px}
+.card .nm{font-size:12.5px;line-height:17px;font-weight:600}
+.card .pr{font-size:11.5px;line-height:16px;color:var(--glass-muted);font-variant-numeric:tabular-nums}
+.card.style{width:152px}
 .card.style .thumb{display:flex}
 .sw{flex:1;height:100%}
 .card.wctl{width:116px}
 .thumb.ctl{display:flex;justify-content:space-between;align-items:center;padding:0 6px}
-.step{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:18px;line-height:1}
-.wv{font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
-.toast{position:absolute;left:50%;top:calc(118px + env(safe-area-inset-top,0px));transform:translate(-50%,-6px);background:var(--brass);color:var(--brass-ink);font-weight:700;font-size:13.5px;padding:8px 14px;border-radius:999px;opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap}
+.step{width:32px;height:32px;border-radius:50%;border:1px solid var(--glass-line);background:transparent;font-size:18px;line-height:1;color:#fff}
+.wv{font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.toast{position:absolute;left:50%;top:calc(116px + env(safe-area-inset-top,0px));transform:translate(-50%,-6px);
+  background:#fff;color:#141414;font-weight:600;font-size:13px;padding:9px 16px;border-radius:999px;
+  opacity:0;transition:opacity .2s,transform .2s;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){.strip,.sweep span{animation:none}.toast{transition:none}}
 </style>
@@ -123,19 +167,19 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(52px,15vw,88px);
   <section id="intro">
     <div class="book" id="book" aria-hidden="true"></div>
     <div class="intro-card">
-      <p class="eyebrow">दीवार · AR interior styling</p>
-      <h1>Deewar</h1>
-      <p class="lede">Scan a wall in your room, then try wallpapers, furniture and decor on it before you buy anything.</p>
+      <p class="eyebrow">Interior styling</p>
+      <h1>Showroom</h1>
+      <p class="lede">Scan a wall and style the room on it — wallpaper, furniture, decor — before you buy any of it.</p>
       <div class="actions">
         <button id="btnAR" class="btn primary">Start AR</button>
-        <button id="btnPreview" class="btn">Try 3D preview</button>
+        <button id="btnPreview" class="btn">3D preview</button>
       </div>
       <p id="support" class="note">Checking AR support on this device…</p>
     </div>
   </section>
 
   <header id="hud" class="hud" hidden>
-    <div class="brandbox glass xr-block"><b>Deewar</b><span id="total">₹0 · 0 pieces</span></div>
+    <div class="brandbox glass xr-block"><b>Showroom</b><span id="total">₹0 · 0 pieces</span></div>
     <div class="hud-right xr-block">
       <button id="btnRescan" class="chip glass" hidden>Rescan</button>
       <button id="btnExit" class="chip glass">Exit AR</button>
@@ -145,16 +189,15 @@ h1{font-family:var(--f-display);font-weight:700;font-size:clamp(52px,15vw,88px);
 
   <div id="guide" class="guide" hidden>
     <div class="sweep" aria-hidden="true"><span></span></div>
-    <p id="guideText">Point at a wall and move slowly</p>
+    <p id="guideText">Point at a wall</p>
     <p id="guideSub" class="sub"></p>
   </div>
   <div id="scanBar" class="scanbar" hidden>
-    <button id="btnAlt" class="link xr-block">Wall not found? Use the floor instead</button>
+    <button id="btnAlt" class="link xr-block">Can't find the wall? Use the floor</button>
     <button id="btnLock" class="lock xr-block" disabled><span id="lockLabel">Lock wall</span></button>
   </div>
 
   <div id="bottom" class="bottom" hidden>
-    <button id="btnRoom" class="roombtn xr-block" hidden>View in your room</button>
     <div id="objBar" class="objbar glass xr-block" hidden></div>
     <nav class="sheet glass xr-block" aria-label="Styling options">
       <div class="tabs" role="tablist">
@@ -174,12 +217,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
 
-// iPhone / iPad cannot run WebXR. There we hand the styled room to Apple's AR Quick Look instead.
-const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let QL = IOS;
-try { QL = QL || document.createElement('a').relList.supports('ar'); } catch (e) {}
 
 const $ = s => document.querySelector(s);
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
@@ -267,13 +305,13 @@ const previewSet = new THREE.Group(); previewSet.visible = false; room.add(previ
 // Scan reticle (lies flat on whatever surface the hit-test found).
 const reticle = new THREE.Group(); reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 {
-  const mat = new THREE.MeshBasicMaterial({ color:0xe0b44c });
+  const mat = new THREE.MeshBasicMaterial({ color:0xffffff });
   reticle.add(new THREE.Mesh(new THREE.RingGeometry(0.09,0.115,48).rotateX(-Math.PI/2), mat));
   reticle.add(new THREE.Mesh(new THREE.CircleGeometry(0.018,24).rotateX(-Math.PI/2), mat));
 }
 
 // Selection rings
-const ringMat = new THREE.MeshBasicMaterial({ color:0xe0b44c, transparent:true, opacity:0.95, side:THREE.DoubleSide });
+const ringMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.95, side:THREE.DoubleSide });
 const selFloor = new THREE.Mesh(new THREE.RingGeometry(0.94,1,72).rotateX(-Math.PI/2), ringMat);
 const selWall  = new THREE.Mesh(new THREE.RingGeometry(0.95,1,72), ringMat);
 selFloor.userData.noPick = selWall.userData.noPick = true;
@@ -645,7 +683,7 @@ const ICON = {
 let toastTimer;
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),1600); }
 function buzz(){ try{ navigator.vibrate && navigator.vibrate(15); }catch(e){} }
-const defaultHint = () => S.ar ? 'Tap a piece to move, recolour or swap it' : 'Drag to look around · tap a piece to edit it';
+const defaultHint = () => S.ar ? 'Tap a piece to edit it' : 'Drag to look around';
 function setHint(t){ $('#hint').textContent = t; }
 
 function showUI(mode){
@@ -661,7 +699,7 @@ function showUI(mode){
   $('#btnExit').textContent = S.ar ? 'Exit AR' : 'Back';
   updateRoomBtn();
 }
-function updateRoomBtn(){ $('#btnRoom').hidden = !(S.mode === 'style' && !S.ar && QL) || !!S.placing || !!S.selected; }
+function updateRoomBtn(){ /* iPhone path removed — Android only */ }
 
 function renderTray(){
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === S.tab)));
@@ -749,7 +787,7 @@ function startPlacing(obj, isNew){
   setGhost(obj, true);
   if (!S.ar){ S.pointer.set(0, wall ? 0.15 : -0.45); controls.enabled = false; }
   renderObjBar();
-  setHint(S.ar ? (wall ? 'Aim at the wall, then tap Place here' : 'Aim at the floor, then tap Place here') : 'Drag to position it, then tap Place here');
+  setHint(S.ar ? (wall ? 'Aim at the wall' : 'Aim at the floor') : 'Drag to position it');
   updateTotal();
 }
 function confirmPlace(){
@@ -854,7 +892,7 @@ async function startAR(){
     enterScan('wall');
   } catch (err) {
     S.ar = false;
-    toast('AR could not start. Try the 3D preview.');
+    toast('AR could not start');
     console.error(err);
   }
 }
@@ -870,9 +908,9 @@ function updateScanUI(){
   const wall = S.scanTarget === 'wall', f = S.found;
   $('#guide').classList.toggle('found', f);
   $('#guideText').textContent = f ? (wall ? 'Wall found' : 'Floor found')
-    : wall ? 'Point at a wall and move slowly'
-    : S.scanMethod === 'floor' ? 'Point at the floor where it meets the wall' : 'Now point at the floor below that wall';
-  $('#guideSub').textContent = f ? 'Hold steady and tap Lock' : wall ? 'Walls with texture, art or switches are found faster' : 'Sweep your phone gently from side to side';
+    : wall ? 'Point at a wall'
+    : S.scanMethod === 'floor' ? 'Point where the floor meets the wall' : 'Now the floor below it';
+  $('#guideSub').textContent = f ? 'Hold steady, then lock' : wall ? 'A wall with art or switches is found faster' : 'Sweep slowly, side to side';
   $('#lockLabel').textContent = wall ? 'Lock wall' : 'Lock floor';
   $('#btnLock').disabled = !f;
   $('#btnAlt').hidden = !wall;
@@ -945,43 +983,6 @@ function goIntro(){
   showUI('intro');
 }
 
-/* =========================================================
-   iPHONE MODE — export the styled room and open it in AR Quick Look
-   ========================================================= */
-function bakedWallTex(){   // Quick Look handles tiled textures badly, so draw the whole wall into one image
-  const wp = curWall(), ppm = 320;
-  const [c,x] = cv(Math.round(S.wallW*ppm), Math.round(WALL_H*ppm));
-  const s = wp.tile*ppm/512;
-  x.scale(s,s); x.fillStyle = x.createPattern(tileCanvas(wp.id), 'repeat'); x.fillRect(0, 0, c.width/s, c.height/s);
-  return tex(c);
-}
-async function viewInRoom(){
-  const btn = $('#btnRoom'); if (btn.disabled) return;
-  if (S.placing) cancelPlacing();
-  deselect();
-  btn.hidden = false; btn.disabled = true; btn.textContent = 'Preparing…';
-  const temp = [];
-  try {
-    const out = new THREE.Scene();
-    for (const o of items.children){ const c = o.clone(true); c.scale.setScalar(1); out.add(c); }
-    if (S.wallpaper !== 'none'){
-      const t = bakedWallTex(), g = new THREE.PlaneGeometry(S.wallW, WALL_H), m = new THREE.MeshStandardMaterial({ map:t, roughness:0.95 });
-      const w = new THREE.Mesh(g, m); w.position.set(0, WALL_H/2, -0.002); out.add(w); temp.push(t, g, m);
-    }
-    out.updateMatrixWorld(true);
-    const data = await new USDZExporter().parse(out, { quickLookCompatible:true });
-    const url = URL.createObjectURL(new Blob([data], { type:'model/vnd.usdz+zip' }));
-    const a = document.createElement('a');
-    a.rel = 'ar'; a.appendChild(document.createElement('img'));   // Quick Look needs an <img> inside the link
-    a.href = url; a.download = 'deewar-room.usdz'; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 120000);
-  } catch (err) {
-    console.error(err); toast('Could not open the AR view. Try again.');
-  } finally {
-    temp.forEach(d => d.dispose());
-    btn.disabled = false; btn.textContent = 'View in your room';
-  }
-}
 
 const down = { x:0, y:0 };
 const setPointer = e => S.pointer.set((e.clientX/innerWidth)*2-1, -(e.clientY/innerHeight)*2+1);
@@ -1040,7 +1041,6 @@ $('#btnPreview').addEventListener('click', startPreview);
 $('#btnExit').addEventListener('click', () => { if (xrSession) xrSession.end(); else goIntro(); });
 $('#btnRescan').addEventListener('click', () => enterScan('wall'));
 $('#btnLock').addEventListener('click', lock);
-$('#btnRoom').addEventListener('click', viewInRoom);
 $('#btnAlt').addEventListener('click', () => { S.scanMethod = 'floor'; S.scanTarget = 'floor'; S.candidate = null; S.found = false; updateScanUI(); });
 document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { S.tab = t.dataset.tab; renderTray(); $('#tray').scrollLeft = 0; }));
 $('#objBar').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) onAct(b.dataset.act); });
@@ -1060,17 +1060,12 @@ $('#book').innerHTML = ['blockprint','arches','cane','limewash','terrazzo','indi
   let ok = false;
   try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch (e) {}
   const note = $('#support');
-  if (ok){ note.textContent = 'AR is ready on this phone. Stand 1.5–2 m from a wall with good light.'; return; }
+  if (ok){ note.textContent = 'AR ready. Stand 1.5–2 m from the wall, in good light.'; return; }
   $('#btnAR').disabled = true;
   $('#btnAR').classList.remove('primary'); $('#btnPreview').classList.add('primary');
-  if (QL){
-    $('#btnAR').hidden = true; $('#btnPreview').textContent = 'Style a room';
-    note.textContent = 'On iPhone: style the room first, then tap "View in your room" to see it in AR.';
-    return;
-  }
   note.textContent = !window.isSecureContext
-    ? 'AR needs a secure https link. Host this file (for example on Netlify) and open that link on your phone.'
-    : 'This browser cannot run WebAR. Open the link in Chrome on an ARCore-supported Android phone, or use the 3D preview.';
+    ? 'AR needs an https link. Open the hosted link on an Android phone.'
+    : 'Open this in Chrome on an Android phone to use the camera. The 3D preview works here.';
 })();
 
 showUI('intro');
