@@ -10,10 +10,20 @@ Google Play Services for AR installed.
 
 ## The flow
 
-Point at a wall and lock it, then point at the floor below and lock that too.
-Wallpaper unrolls down the wall and a full styled room drops in at real scale.
-If the wall won't detect — plain white walls often don't — tap the spot where
+Style the room first, on screen: pick a preset, change the wallpaper, add and
+arrange pieces. Then **Place in my room** scans your wall and puts the whole
+thing on it at real size. Styling first means you spend seconds in AR rather
+than minutes, which is when tracking drift does the least damage — and the room
+survives a re-scan, so you can place it again without losing your work.
+
+If the wall won't detect — plain painted walls often don't — tap the spot where
 the floor meets the wall instead and the app works the wall out from there.
+
+The room is pinned with a **WebXR anchor** rather than a fixed point in the
+session's coordinate space. That space drifts as ARCore refines its map, which
+makes a fixed room appear to follow the phone; an anchor is moved by ARCore to
+stay on the same real-world spot, and the room's transform is rebuilt from it
+every frame.
 
 ## What's in it
 
