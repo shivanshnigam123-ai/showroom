@@ -83,6 +83,12 @@ h1 em{font-style:normal;color:transparent;-webkit-text-stroke:2px var(--fg)}
 .link{background:rgba(20,24,30,.6);color:#fff;padding:8px 16px;border-radius:999px;font-size:13.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .readout{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .readout b{font-family:var(--f-m);font-size:14px;font-weight:700;background:var(--yellow);color:var(--yellow-ink);padding:5px 11px;border-radius:7px}
+.frame{position:absolute;left:11%;right:11%;top:22%;bottom:34%;pointer-events:none}
+.frame i{position:absolute;width:34px;height:34px;border:3px solid var(--yellow);border-radius:3px}
+.frame i:nth-child(1){left:0;top:0;border-right:0;border-bottom:0}
+.frame i:nth-child(2){right:0;top:0;border-left:0;border-bottom:0}
+.frame i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}
+.frame i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
 .cross{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none}
 .cross::before,.cross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 4px rgba(0,0,0,.65)}
 .cross::before{left:50%;top:0;width:2px;height:100%;margin-left:-1px}
@@ -156,7 +162,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
     <div class="wrap">
       <p class="tagline">Cabin bag reality check</p>
       <h1>Fit <em>Karega?</em></h1>
-      <p class="lede">Your airline's cabin bag cage, drawn at <b>real size on your floor</b>. Put your bag in it at home, not at the gate — or wrap the cage around your bag and check it against <b>every airline at once</b>.</p>
+      <p class="lede">Your airline's cabin bag cage, drawn at <b>real size on your floor</b>. Put your bag in it at home, not at the gate — or <b>scan the bag live</b> with the camera and check it against <b>every airline at once</b>.</p>
       <div>
         <div class="boxes" aria-hidden="true">
           <div class="bx bx1"><span>BA 56×45×25</span></div>
@@ -171,6 +177,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
         <button id="btnPreview" class="btn">3D preview</button>
       </div>
       <p id="support" class="note">Checking AR support…</p>
+      <p class="note">Built for Android. Live scanning uses the phone's depth camera through ARCore, so it needs Chrome on an Android phone with Google Play Services for AR installed.</p>
       <p class="note">Measurements include wheels and handles, which is where most bags fail. Size is only half the rule — weight is the other half, and no phone can weigh a bag, so the cage shows you the limit and leaves that to your scale.</p>
       <p class="srcs">Limits checked November 2026 against airline baggage pages and current guides. Airlines change these, so confirm on your airline's own site before you fly.</p>
     </div>
@@ -189,6 +196,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
   <div id="scanBar" class="scanbar" hidden><button id="btnLock" class="lock px" disabled>Place the cage</button></div>
 
   <div id="cross" class="cross" hidden aria-hidden="true"></div>
+  <div id="frame" class="frame" hidden aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div id="measBar" class="measbar" hidden>
     <div class="readout" id="measRead"></div>
     <div class="row">
@@ -212,7 +220,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
         </div>
 
         <div id="paneMeasure" hidden style="display:flex;flex-direction:column;gap:12px">
-          <button id="btnScan" class="btn primary" style="min-height:52px">Measure my bag in AR</button>
+          <button id="btnScan" class="btn primary" style="min-height:52px">Live scan my bag</button>
+          <button id="btnMark" class="btn" style="min-height:48px">Mark corners instead</button>
           <p class="wnote" id="scanNote">Or set the size by hand:</p>
           <div class="sliders">
             <div class="srow"><label for="sH">H</label><input type="range" id="sH" min="20" max="90" step="1" value="55"><output for="sH" id="oH" class="num">55 cm</output></div>
@@ -224,7 +233,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 
         <div class="rowbtns">
           <button id="btnMove" class="btn">Move cage</button>
-          <button id="btnRoom" class="btn" hidden>View in your room</button>
         </div>
         <p class="wnote" id="wnote">—</p>
       </div>
@@ -247,7 +255,6 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
 
 const $ = s => document.querySelector(s);
 
@@ -438,10 +445,11 @@ function showUI(mode){
   S.mode = mode;
   $('#intro').hidden   = mode!=='intro';
   $('#hud').hidden     = mode==='intro' || mode==='verdict';
-  $('#guide').hidden   = !(mode==='scan' || mode==='measure');
+  $('#guide').hidden   = !(mode==='scan' || mode==='measure' || mode==='live');
   $('#scanBar').hidden = mode!=='scan';
-  $('#measBar').hidden = mode!=='measure';
+  $('#measBar').hidden = !(mode==='measure' || mode==='live');
   $('#cross').hidden   = mode!=='measure';
+  $('#frame').hidden   = mode!=='live';
   $('#bottom').hidden  = mode!=='placed';
   $('#verdict').hidden = mode!=='verdict';
   if (mode!=='placed') setHint('');
@@ -487,9 +495,13 @@ function setPane(p){
                     : 'This one is size-only: it rides free under the seat in front of you.');
   setHint(p==='check' ? 'Slide your bag into the cage — wheels and handles count'
                       : 'Measure the bag, or set its size by hand');
-  const scan = $('#btnScan');
-  scan.disabled = !S.ar;
-  scan.textContent = S.ar ? 'Measure my bag in AR' : 'Measuring needs AR on a phone';
+  const scan = $('#btnScan'), mark = $('#btnMark');
+  scan.disabled = !(S.ar && D.granted);
+  mark.disabled = !S.ar;
+  scan.textContent = !S.ar ? 'Live scan needs AR on a phone'
+                   : !D.granted ? 'No depth camera on this phone'
+                   : 'Live scan my bag';
+  mark.textContent = S.ar ? 'Mark corners instead' : 'Marking needs AR on a phone';
   $('#scanNote').textContent = S.ar ? 'Or set the size by hand:' : 'Set the size by hand:';
   applyCage(); renderStatus();
 }
@@ -584,7 +596,9 @@ function startMeasure(){
   if (!S.ar){ toast('AR only — needs the camera'); return; }
   M.on = true; M.step = 0; M.p1 = M.p2 = M.back = null; M.h = null;
   measBox.material.color.setHex(YELLOW);
+  measBox.visible = false; cloud.visible = false;
   anchor.visible = false;
+  $('#measUndo').textContent = 'Undo';
   showUI('measure'); measUI();
 }
 function measureTap(){
@@ -610,12 +624,7 @@ function finishMeasure(){
   S.bag = [cm(M.h), cm(measWidth()), cm(measDepth())];
   S.measured = true;
   M.on = false;
-  for (const id in SLIDERS){
-    const [i] = SLIDERS[id];
-    const el = $('#'+id);
-    el.value = Math.min(+el.max, Math.max(+el.min, S.bag[i]));
-    $(SLIDERS[id][1]).textContent = el.value + ' cm';
-  }
+  syncSliders();
   const f = fit(S.bag, S.airline);
   measBox.material.color.setHex(f.ok ? 0x2fbf71 : 0xff5a47);
   anchor.visible = true;
@@ -638,9 +647,17 @@ function cancelMeasure(){
 let xrSession=null, refSpace=null, hitSource=null;
 async function startAR(){
   try{
-    const s = await navigator.xr.requestSession('immersive-ar', {
-      requiredFeatures:['hit-test'], optionalFeatures:['dom-overlay'], domOverlay:{ root: $('#ui') }
-    });
+    // Ask for the depth camera; fall back to a plain session if the phone has none.
+    const base = { requiredFeatures:['hit-test'], optionalFeatures:['dom-overlay'], domOverlay:{ root: $('#ui') } };
+    let s;
+    try {
+      s = await navigator.xr.requestSession('immersive-ar', {
+        ...base,
+        optionalFeatures:['dom-overlay','depth-sensing'],
+        depthSensing:{ usagePreference:['cpu-optimized'], dataFormatPreference:['luminance-alpha','float32'] }
+      });
+    } catch(e){ s = await navigator.xr.requestSession('immersive-ar', base); }
+    try { D.granted = !!s.depthUsage; } catch(e){ D.granted = false; }
     xrSession = s; S.ar = true;
     renderer.xr.setReferenceSpaceType('local');
     await renderer.xr.setSession(s);
@@ -703,44 +720,212 @@ function startPreview(){
 }
 function goIntro(){ anchor.visible=false; previewSet.visible=false; controls.enabled=false; showUI('intro'); }
 
-/* ---------- Quick Look (iPhone) ---------- */
-const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
-let QL = IOS; try{ QL = QL || document.createElement('a').relList.supports('ar'); }catch(e){}
-function exportFrame(h, w, d){
-  const g = new THREE.Group(), H=h/100, W=w/100, D=d/100, half=T/2;
-  const fm = new THREE.MeshStandardMaterial({ color:YELLOW, roughness:.45, metalness:.25 });
-  const cm = new THREE.MeshStandardMaterial({ color:INK, roughness:.5 });
-  const geos = [];
-  const push = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); g.add(m); geos.push(geo); };
-  for (const y of [half, H-half]) for (const z of [-D/2+half, D/2-half]) push(new THREE.BoxGeometry(W,T,T), fm, 0, y, z);
-  for (const y of [half, H-half]) for (const x of [-W/2+half, W/2-half]) push(new THREE.BoxGeometry(T,T,D), fm, x, y, 0);
-  for (const x of [-W/2+half, W/2-half]) for (const z of [-D/2+half, D/2-half]) push(new THREE.BoxGeometry(T,H,T), fm, x, H/2, z);
-  for (const y of [half, H-half]) for (const x of [-W/2+half, W/2-half]) for (const z of [-D/2+half, D/2-half])
-    push(new RoundedBoxGeometry(T*2.3,T*2.3,T*2.3,2,.006), cm, x, y, z);
-  return { group:g, dispose(){ geos.forEach(x=>x.dispose()); fm.dispose(); cm.dispose(); } };
+/* ================= LIVE DEPTH SCAN (ARCore depth, Android only) =================
+   The phone's depth camera sees only the surfaces facing it, so one viewpoint would
+   under-read the bag's depth. Instead we accumulate points into a world-space voxel
+   grid while the user walks around the bag, then fit a box to everything collected. */
+const D = {
+  granted:false, on:false, flip:null, voteT:0, voteF:0,
+  vox:new Map(), res:.015, floorY:0, dims:null, frame:0, cx:0, cz:0, nC:0
+};
+const MAX_VOX = 90000, SHOW_PTS = 9000;
+
+const cloud = new THREE.Points(
+  new THREE.BufferGeometry(),
+  new THREE.PointsMaterial({ color:0xffd42a, size:.009, sizeAttenuation:true })
+);
+cloud.frustumCulled = false; cloud.visible = false; scene.add(cloud);
+cloud.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SHOW_PTS*3), 3));
+
+const _pi = new THREE.Matrix4(), _vm = new THREE.Matrix4();
+const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _cam = new THREE.Vector3();
+
+/* Normalized view coords -> world point at the given depth.
+   `flip` covers the two possible vertical conventions for the depth buffer;
+   which one is right is decided by vote on the first frames, not assumed. */
+function unproject(u, v, depth, flip, out){
+  out.set(u*2-1, flip ? 1-v*2 : v*2-1, -1).applyMatrix4(_pi);
+  out.multiplyScalar(depth / -out.z);
+  return out.applyMatrix4(_vm);
 }
-async function viewInRoom(){
-  const b = $('#btnRoom'); if (b.disabled) return;
-  b.disabled = true; b.textContent = 'Preparing…';
-  const dims = S.pane==='check' ? S.airline.dims : S.bag;
-  const built = exportFrame(dims[0], dims[1], dims[2]);
-  try{
-    const out = new THREE.Scene(); out.add(built.group); out.updateMatrixWorld(true);
-    const data = await new USDZExporter().parse(out, { quickLookCompatible:true });
-    const url = URL.createObjectURL(new Blob([data], { type:'model/vnd.usdz+zip' }));
-    const a = document.createElement('a');
-    a.rel = 'ar'; a.appendChild(document.createElement('img'));
-    a.href = url; a.download = 'fit-karega-cage.usdz'; a.click();
-    setTimeout(()=>URL.revokeObjectURL(url), 120000);
-  }catch(err){ console.error(err); toast('Could not open AR view'); }
-  finally{ built.dispose(); b.disabled=false; b.textContent='View in your room'; }
+const plausible = p => {
+  const h = p.y - D.floorY;
+  return h > .03 && h < 1.45 && p.distanceTo(_cam) < 2.6;
+};
+
+function scanFrame(frame){
+  const pose = frame.getViewerPose(refSpace); if (!pose) return;
+  const view = pose.views[0]; if (!view) return;
+  let info; try { info = frame.getDepthInformation(view); } catch(e){ return; }
+  if (!info) return;
+
+  _pi.fromArray(view.projectionMatrix).invert();
+  _vm.fromArray(view.transform.matrix);
+  _cam.setFromMatrixPosition(_vm);
+
+  const N = 26, lo = .22, hi = .78, stepUV = (hi-lo)/(N-1);
+  let added = 0;
+
+  for (let i=0;i<N;i++){
+    const u = lo + i*stepUV;
+    for (let j=0;j<N;j++){
+      const v = lo + j*stepUV;
+      let d; try { d = info.getDepthInMeters(u, v); } catch(e){ continue; }
+      if (!(d > .15 && d < 3)) continue;
+
+      if (D.flip === null){                       // still deciding the convention
+        if (plausible(unproject(u,v,d,true,_p)))  D.voteT++;
+        if (plausible(unproject(u,v,d,false,_q))) D.voteF++;
+        continue;
+      }
+      unproject(u, v, d, D.flip, _p);
+      if (!plausible(_p)) continue;
+      // Reject anything well away from the cluster we are already building
+      if (D.nC > 150){
+        const dx = _p.x - D.cx/D.nC, dz = _p.z - D.cz/D.nC;
+        if (dx*dx + dz*dz > .81) continue;        // > 0.9 m out
+      }
+      D.cx += _p.x; D.cz += _p.z; D.nC++;
+      if (D.vox.size < MAX_VOX){
+        D.vox.set(
+          Math.round(_p.x/D.res)+','+Math.round((_p.y-D.floorY)/D.res)+','+Math.round(_p.z/D.res),
+          1
+        );
+        added++;
+      }
+    }
+  }
+
+  if (D.flip === null && (D.voteT + D.voteF) > 400){
+    D.flip = D.voteT >= D.voteF;                  // lock it in and start collecting
+    return;
+  }
+  if (added && ++D.frame % 6 === 0){ fitBox(); drawCloud(); }
+}
+
+/* Convex hull of the footprint (Andrew's monotone chain). */
+function hull(pts){
+  if (pts.length < 4) return pts.slice();
+  const p = pts.slice().sort((a,b)=>a[0]-b[0] || a[1]-b[1]);
+  const cross = (o,a,b)=>(a[0]-o[0])*(b[1]-o[1]) - (a[1]-o[1])*(b[0]-o[0]);
+  const lo=[], up=[];
+  for (const q of p){ while (lo.length>=2 && cross(lo[lo.length-2],lo[lo.length-1],q)<=0) lo.pop(); lo.push(q); }
+  for (let i=p.length-1;i>=0;i--){ const q=p[i]; while (up.length>=2 && cross(up[up.length-2],up[up.length-1],q)<=0) up.pop(); up.push(q); }
+  lo.pop(); up.pop(); return lo.concat(up);
+}
+/* Smallest rectangle that encloses the footprint, at any angle.
+   Beats fitting principal axes, which picks an arbitrary (and too large)
+   rectangle whenever the bag's footprint is close to square. */
+function minAreaRect(pts){
+  const h = hull(pts); if (h.length < 3) return null;
+  let best = null;
+  for (let deg=0; deg<90; deg+=.5){
+    const t = deg*Math.PI/180, c = Math.cos(t), s = Math.sin(t);
+    let miA=1e9, maA=-1e9, miB=1e9, maB=-1e9;
+    for (const q of h){
+      const a = q[0]*c + q[1]*s, b = -q[0]*s + q[1]*c;
+      if(a<miA)miA=a; if(a>maA)maA=a; if(b<miB)miB=b; if(b>maB)maB=b;
+    }
+    const w = maA-miA, d = maB-miB, area = w*d;
+    if (!best || area < best.area) best = { area, w, d, c, s, miA, maA, miB, maB };
+  }
+  return best;
+}
+function fitBox(){
+  if (D.vox.size < 140) return;
+  const cells = new Map();
+  let maxY = 0;
+  for (const k of D.vox.keys()){
+    const c = k.split(',');
+    const y = +c[1]*D.res; if (y > maxY) maxY = y;
+    const key = c[0]+','+c[2];
+    if (!cells.has(key)) cells.set(key, [ +c[0]*D.res, +c[2]*D.res ]);
+  }
+  const r = minAreaRect([...cells.values()]); if (!r) return;
+  // Voxel centres sit up to half a cell inside each true face, so take that back out.
+  const w = r.w - D.res, dd = r.d - D.res, h = maxY - D.res/2;
+  if (w < .05 || dd < .02 || h < .08) return;
+  D.dims = [h, w, dd];
+
+  const ca = (r.miA+r.maA)/2, cb = (r.miB+r.maB)/2;
+  measBox.position.set(ca*r.c - cb*r.s, D.floorY + h/2, ca*r.s + cb*r.c);
+  measBox.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0), new THREE.Vector3(r.c,0,r.s));
+  measBox.scale.set(w, h, dd);
+  measBox.visible = true;
+
+  const cm = m => Math.round(m*100);
+  $('#measRead').innerHTML = `<b>H ${cm(h)} cm</b><b>W ${cm(w)} cm</b><b>D ${cm(dd)} cm</b>`;
+  $('#measTap').disabled = false;
+  $('#guideText').textContent = 'Keep walking around the bag';
+  $('#guideSub').textContent = `${D.vox.size.toLocaleString('en-IN')} points · the box tightens as you circle it`;
+}
+
+function drawCloud(){
+  const pos = cloud.geometry.attributes.position, arr = pos.array;
+  let i = 0;
+  const stride = Math.max(1, Math.ceil(D.vox.size / SHOW_PTS));
+  let k = 0;
+  for (const key of D.vox.keys()){
+    if (k++ % stride) continue;
+    if (i >= SHOW_PTS*3) break;
+    const c = key.split(',');
+    arr[i++] = +c[0]*D.res;
+    arr[i++] = +c[1]*D.res + D.floorY;
+    arr[i++] = +c[2]*D.res;
+  }
+  cloud.geometry.setDrawRange(0, i/3);
+  pos.needsUpdate = true;
+  cloud.visible = true;
+}
+
+function startLiveScan(){
+  if (!S.ar){ toast('AR only'); return; }
+  if (!D.granted){ toast('This phone has no depth camera'); return; }
+  D.on = true; D.flip = null; D.voteT = D.voteF = 0;
+  D.vox.clear(); D.dims = null; D.frame = 0; D.cx = D.cz = 0; D.nC = 0;
+  D.floorY = anchor.position.y;
+  measBox.material.color.setHex(YELLOW);
+  measBox.visible = false; cloud.visible = false;
+  anchor.visible = false;
+  showUI('live');
+  $('#measRead').innerHTML = '';
+  $('#measTap').textContent = 'Use these';
+  $('#measTap').disabled = true;
+  $('#measUndo').textContent = 'Restart';
+  $('#measUndo').disabled = false;
+  $('#guideText').textContent = 'Point at your bag';
+  $('#guideSub').textContent = 'Fill the frame with it, then walk slowly around';
+}
+function acceptLiveScan(){
+  if (!D.dims) return;
+  const cm = m => Math.round(m*100);
+  S.bag = [cm(D.dims[0]), cm(D.dims[1]), cm(D.dims[2])];
+  S.measured = true; D.on = false;
+  syncSliders();
+  const f = fit(S.bag, S.airline);
+  measBox.material.color.setHex(f.ok ? 0x2fbf71 : 0xff5a47);
+  cloud.visible = false; anchor.visible = true;
+  showUI('placed'); setPane('measure');
+  toast(f.ok ? `Fits ${S.airline.name}` : `${f.note} for ${S.airline.name}`);
+}
+function cancelLiveScan(){
+  D.on = false; measBox.visible = false; cloud.visible = false;
+  anchor.visible = true; showUI('placed'); setPane(S.pane);
+}
+function syncSliders(){
+  for (const id in SLIDERS){
+    const [i] = SLIDERS[id], el = $('#'+id);
+    el.value = Math.min(+el.max, Math.max(+el.min, S.bag[i]));
+    $(SLIDERS[id][1]).textContent = el.value + ' cm';
+  }
 }
 
 /* ---------- Loop ---------- */
 renderer.setAnimationLoop((t, frame) => {
   const floorStep = S.mode==='measure' && STEPS[M.step] && STEPS[M.step].floor;
   if (frame && hitSource && (S.mode==='scan' || floorStep)) handleHits(frame);
-  else if (S.mode==='measure') reticle.visible = false;
+  else if (S.mode==='measure' || S.mode==='live') reticle.visible = false;
+  if (frame && D.on && S.mode==='live') scanFrame(frame);
   // Live height: while aiming at the top edge, grow the box with the crosshair.
   if (S.mode==='measure' && M.step===3 && M.p1 && M.p2){
     const h = topHeight();
@@ -762,11 +947,11 @@ $('#btnPreview').addEventListener('click', startPreview);
 $('#btnExit').addEventListener('click', () => { if (xrSession) xrSession.end(); else goIntro(); });
 $('#btnLock').addEventListener('click', place);
 $('#btnMove').addEventListener('click', () => { if (S.ar) enterScan(); else toast('Drag to orbit'); });
-$('#btnRoom').addEventListener('click', viewInRoom);
-$('#btnScan').addEventListener('click', startMeasure);
-$('#measTap').addEventListener('click', measureTap);
-$('#measUndo').addEventListener('click', undoMeasure);
-$('#measCancel').addEventListener('click', cancelMeasure);
+$('#btnScan').addEventListener('click', startLiveScan);
+$('#btnMark').addEventListener('click', startMeasure);
+$('#measTap').addEventListener('click',    () => S.mode==='live' ? acceptLiveScan() : measureTap());
+$('#measUndo').addEventListener('click',   () => S.mode==='live' ? startLiveScan()  : undoMeasure());
+$('#measCancel').addEventListener('click', () => S.mode==='live' ? cancelLiveScan() : cancelMeasure());
 $('#btnBack').addEventListener('click', () => showUI('placed'));
 $('#btnVerdict').addEventListener('click', () => { renderVerdict(); showUI('verdict'); });
 document.querySelectorAll('.seg [role=tab]').forEach(b => b.addEventListener('click', () => setPane(b.dataset.mode)));
@@ -784,24 +969,18 @@ for (const id in SLIDERS){
     applyCage(); renderStatus();
   });
 }
-$('#btnRoom').hidden = !QL;
 renderAirlines();
 
 (async function support(){
   let ok = false;
   try{ ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); }catch(e){}
   const n = $('#support');
-  if (ok){ n.textContent = 'AR is ready on this phone. Stand your bag on a clear patch of floor.'; return; }
+  if (ok){ n.textContent = 'AR is ready. Stand your bag on a clear patch of floor with room to walk around it.'; return; }
   $('#btnAR').disabled = true;
   $('#btnAR').classList.remove('primary'); $('#btnPreview').classList.add('primary');
-  if (QL){
-    $('#btnAR').hidden = true; $('#btnPreview').textContent = 'Check sizes';
-    n.textContent = 'On iPhone: pick your airline, then "View in your room" opens the cage in AR at real size.';
-  } else {
-    n.textContent = window.isSecureContext
-      ? 'This browser cannot run WebAR — open the link in Chrome on an ARCore Android phone, or use the 3D preview.'
-      : 'AR needs a secure https link. Open the hosted link on a phone.';
-  }
+  n.textContent = window.isSecureContext
+    ? 'This is an Android app. Open the link in Chrome on an Android phone with Google Play Services for AR — or use the 3D preview here to see how it works.'
+    : 'AR needs a secure https link. Open the hosted link on an Android phone.';
 })();
 showUI('intro');
 </script>
