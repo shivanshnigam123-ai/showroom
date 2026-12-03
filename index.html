@@ -201,6 +201,7 @@ h1{margin:6px 0 12px;font-size:clamp(34px,10vw,46px);line-height:1.1;font-weight
     <div id="objBar" class="objbar glass xr-block" hidden></div>
     <nav class="sheet glass xr-block" aria-label="Styling options">
       <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="fit">Fit</button>
         <button class="tab" role="tab" data-tab="styles">Styles</button>
         <button class="tab" role="tab" data-tab="wallpaper">Wallpaper</button>
         <button class="tab" role="tab" data-tab="furniture">Furniture</button>
@@ -237,6 +238,7 @@ const S = {
   wallPoint:null, wallNormal:null,
   wallpaper:'none', wallW:3.6, wallAnim:null,
   preset:null, tab:'styles',
+  fit:{ turn:0, side:0, depth:0, lift:0 }, fitBase:null,
   placing:null, selected:null,
   pointer:new THREE.Vector2(0,0),
 };
@@ -674,6 +676,8 @@ const ICON = {
   swap: svg('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
   remove: svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  reset: svg('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>'),
+  scan: svg('<path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/><path d="M8 12h8"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
 };
 
@@ -704,7 +708,24 @@ function updateRoomBtn(){ /* iPhone path removed — Android only */ }
 function renderTray(){
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === S.tab)));
   let h = '';
-  if (S.tab === 'styles'){
+  if (S.tab === 'fit'){
+    buildFitGuide();
+    const ctl = (k,label,sub,neg,pos) =>
+      `<div class="card wctl"><span class="thumb ctl">`
+      + `<button class="step" data-adj="${k}-" aria-label="${neg}">−</button>`
+      + `<span class="wv" data-fitval="${k}">${k==='turn'?fmtdeg(S.fit[k]):fmtcm(S.fit[k])}</span>`
+      + `<button class="step" data-adj="${k}+" aria-label="${pos}">+</button>`
+      + `</span><span class="nm">${label}</span><span class="pr">${sub}</span></div>`;
+    const act = (k,icon,label,sub) =>
+      `<button class="card" data-adj="${k}"><span class="thumb">${icon}</span><span class="nm">${label}</span><span class="pr">${sub}</span></button>`;
+    h = ctl('turn','Turn','angle of the wall','Turn left','Turn right')
+      + ctl('side','Side','along the wall','Move left','Move right')
+      + ctl('depth','Depth','towards you','Closer','Further')
+      + ctl('lift','Height','floor level','Lower','Raise')
+      + act('reset', ICON.reset, 'Reset', 'Back to the scan')
+      + act('rescan', ICON.scan, 'Scan again', 'Start over')
+      + act('done', ICON.check, 'Done', 'Back to styling');
+  } else if (S.tab === 'styles'){
     h = PRESETS.map(p => `<button class="card style ${S.preset===p.id?'on':''}" data-preset="${p.id}"><span class="thumb">${p.sw.map(c=>`<i class="sw" style="background:${c}"></i>`).join('')}</span><span class="nm">${p.name}</span><span class="pr">${p.note}</span></button>`).join('');
   } else if (S.tab === 'wallpaper'){
     h = `<div class="card wctl"><span class="thumb ctl"><button class="step" data-w="-0.3" aria-label="Narrower wall">−</button><span class="wv">${S.wallW.toFixed(1)} m</span><button class="step" data-w="0.3" aria-label="Wider wall">+</button></span><span class="nm">Wall width</span><span class="pr">${(S.wallW*WALL_H).toFixed(1)} m² to cover</span></div>`
@@ -713,6 +734,7 @@ function renderTray(){
     h = Object.entries(CAT).filter(([,v]) => v.cat === S.tab).map(([k,v]) => `<button class="card" data-add="${k}"><span class="thumb">${ICON[v.icon]}</span><span class="nm">${v.name}</span><span class="pr">${inr(v.price)}</span></button>`).join('');
   }
   $('#tray').innerHTML = h;
+  fitGuide.visible = (S.tab === 'fit') && room.visible;
 }
 
 function renderObjBar(){
@@ -931,6 +953,48 @@ function handleHits(frame){
   reticle.visible = !!found; if (found) reticle.matrix.copy(found.m);
   if (!!found !== S.found){ S.found = !!found; updateScanUI(); }
 }
+/* ---------- Fit: nudge the whole room when tracking gets the wall wrong ----------
+   Offsets are kept separately from the scanned transform, so Reset always returns
+   to what the camera found rather than drifting. */
+const FITSTEP = { turn:3, side:.05, depth:.05, lift:.02 };
+const fmtcm = v => (v>0?'+':'') + Math.round(v*100) + ' cm';
+const fmtdeg = v => (v>0?'+':'') + v + '°';
+
+const fitGuide = new THREE.LineSegments(
+  new THREE.BufferGeometry(),
+  // depthTest off so the guide stays readable through the wallpaper and furniture —
+  // it is an alignment aid, not part of the room.
+  new THREE.LineBasicMaterial({ color:0xffffff, transparent:true, opacity:.95, depthTest:false })
+);
+fitGuide.visible = false; fitGuide.userData.noPick = true; fitGuide.renderOrder = 999;
+room.add(fitGuide);
+
+function buildFitGuide(){
+  const W = S.wallW/2 + .04, H = WALL_H + .04, D = 1.2, p = [];
+  const seg = (a,b) => p.push(a[0],a[1],a[2], b[0],b[1],b[2]);
+  seg([-W,0,0],[W,0,0]); seg([W,0,0],[W,H,0]); seg([W,H,0],[-W,H,0]); seg([-W,H,0],[-W,0,0]);
+  seg([-W,0,0],[-W,0,D]); seg([W,0,0],[W,0,D]); seg([-W,0,D],[W,0,D]); seg([0,0,0],[0,0,D]);
+  fitGuide.geometry.dispose();
+  fitGuide.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p,3));
+}
+function applyFit(){
+  const b = S.fitBase; if (!b) return;
+  const th = b.rotY + S.fit.turn * Math.PI/180, c = Math.cos(th), s = Math.sin(th);
+  room.rotation.set(0, th, 0);
+  room.position.set(
+    b.pos.x + S.fit.side*c + S.fit.depth*s,
+    b.pos.y + S.fit.lift,
+    b.pos.z - S.fit.side*s + S.fit.depth*c
+  );
+}
+function updateFitLabels(){
+  document.querySelectorAll('#tray [data-fitval]').forEach(el => {
+    const k = el.dataset.fitval;
+    el.textContent = k === 'turn' ? fmtdeg(S.fit.turn) : fmtcm(S.fit[k]);
+  });
+}
+function resetFit(){ S.fit = { turn:0, side:0, depth:0, lift:0 }; applyFit(); updateFitLabels(); }
+
 function lock(){
   const c = S.candidate; if (!c) return;
   camera.updateMatrixWorld();
@@ -948,6 +1012,8 @@ function lock(){
   else { wp = S.wallPoint; n = S.wallNormal; }
   room.position.set(wp.x, c.pos.y, wp.z);
   room.rotation.set(0, Math.atan2(n.x, n.z), 0);
+  S.fitBase = { pos: room.position.clone(), rotY: room.rotation.y };
+  S.fit = { turn:0, side:0, depth:0, lift:0 };
   room.visible = true; reticle.visible = false;
   enterStyle();
   applyPreset(PRESETS[0]);
@@ -968,6 +1034,8 @@ function onXRSelect(e){
 function startPreview(){
   S.ar = false;
   room.position.set(0,0,0); room.rotation.set(0,0,0); room.visible = true;
+  S.fitBase = { pos:new THREE.Vector3(), rotY:0 };
+  S.fit = { turn:0, side:0, depth:0, lift:0 };
   previewSet.visible = true; shadowCatcher.visible = false;
   scene.background = new THREE.Color('#1d2027');
   camera.fov = innerWidth < 600 ? 62 : 50; camera.updateProjectionMatrix();
@@ -980,6 +1048,7 @@ function enterStyle(){ S.tab = 'styles'; showUI('style'); renderTray(); setHint(
 function goIntro(){
   clearItems(); setWallpaper('none');
   room.visible = false; previewSet.visible = false; controls.enabled = false; scene.background = null;
+  fitGuide.visible = false;
   showUI('intro');
 }
 
@@ -1042,7 +1111,10 @@ $('#btnExit').addEventListener('click', () => { if (xrSession) xrSession.end(); 
 $('#btnRescan').addEventListener('click', () => enterScan('wall'));
 $('#btnLock').addEventListener('click', lock);
 $('#btnAlt').addEventListener('click', () => { S.scanMethod = 'floor'; S.scanTarget = 'floor'; S.candidate = null; S.found = false; updateScanUI(); });
-document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { S.tab = t.dataset.tab; renderTray(); $('#tray').scrollLeft = 0; }));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  S.tab = t.dataset.tab; renderTray(); $('#tray').scrollLeft = 0;
+  setHint(S.tab === 'fit' ? 'Line the white outline up with your real wall' : defaultHint());
+}));
 $('#objBar').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) onAct(b.dataset.act); });
 $('#tray').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1050,6 +1122,16 @@ $('#tray').addEventListener('click', e => {
   else if (b.dataset.wall){ setWallpaper(b.dataset.wall); S.preset = null; renderTray(); updateTotal(); }
   else if (b.dataset.add) startPlacing(makeItem(b.dataset.add, 0), true);
   else if (b.dataset.w){ S.wallW = clamp(+(S.wallW + parseFloat(b.dataset.w)).toFixed(1), 1.8, 6); setWallReveal(1); renderTray(); updateTotal(); }
+  else if (b.dataset.adj){
+    const a = b.dataset.adj;
+    if (a === 'done'){ S.tab = 'styles'; renderTray(); $('#tray').scrollLeft = 0; setHint(defaultHint()); buzz(); return; }
+    if (a === 'rescan'){ enterScan('wall'); return; }
+    if (a === 'reset'){ resetFit(); buzz(); toast('Reset'); return; }
+    const key = a.slice(0,-1), dir = a.endsWith('+') ? 1 : -1;
+    if (!(key in FITSTEP)) return;
+    S.fit[key] = +(S.fit[key] + dir*FITSTEP[key]).toFixed(3);
+    applyFit(); updateFitLabels(); buzz();
+  }
 });
 
 // Intro: hanging wallpaper sample strips

@@ -27,6 +27,16 @@ the floor meets the wall instead and the app works the wall out from there.
 - A running total in rupees, including wallpaper priced by the square metre.
 - A **3D preview** mode so the whole thing works on a laptop too.
 
+## Fit
+
+Plane tracking gets walls wrong often enough that a scan-only app is a dead end —
+a plain painted wall gives the camera nothing to lock onto, and the room lands at
+the wrong angle. The **Fit** tab draws a white outline of where the app thinks the
+wall and floor are, and lets you nudge the whole room onto the real one: turn in
+3° steps, slide along the wall, move it closer or further, and raise or lower the
+floor. Reset returns to what the scan found rather than to zero, so you can
+experiment without losing the tracking.
+
 ## Design
 
 Shares a system with [Cabin Fit](https://github.com/shivanshnigam123-ai/cabin-fit):
